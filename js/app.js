@@ -324,7 +324,7 @@
       const ok = log.filter(Boolean).length, wrong = qs.filter((_, k) => !log[k]);
       el.innerHTML = `<div class="quiz end"><p class="score">${ok}/${qs.length}</p><p>${wrong.length ? `Còn ${wrong.length} câu cần xem lại.` : "Bạn trả lời đúng hết."}</p>
         <div class="btns">${wrong.length ? `<button type="button" class="btn main" data-w>Làm lại câu sai</button>` : ""}<button type="button" class="btn" data-r>${hub ? hub.again : "Làm lại từ đầu"}</button>${hub ? `<button type="button" class="btn" data-h>Chọn dạng khác</button>` : ""}</div>
-        ${wrong.length ? `<ul class="ex">${wrong.map(q => `<li>${ja(mark(q.q), "p", "q")}<p lang="ja"><b>${ruby(answer(q))}</b></p><p lang="ja">${ruby(q.why)}</p>${q.vi ? vi(q.vi) : ""}</li>`).join("")}</ul>` : ""}</div>`;
+        ${wrong.length ? `<ul class="ex">${wrong.map(q => `<li>${ja(mark(q.q), "p", "q")}<p lang="ja"><b>${ruby(answer(q))}</b></p>${q.brief ? "" : `<p lang="ja">${ruby(q.why)}</p>${q.vi ? vi(q.vi) : ""}`}</li>`).join("")}</ul>` : ""}</div>`;
       const w = $("[data-w]", el); if (w) w.onclick = () => start(wrong);
       $("[data-r]", el).onclick = () => hub ? hub.next() : start(shuffle(bank));
       const h = $("[data-h]", el); if (h) h.onclick = hub.menu;
@@ -430,7 +430,7 @@
       }
       const far = shuffle(V.filter((x, k) => k !== n && !near(v, x))), pick = [];
       for (const x of far) if (pick.length < 3 && !pick.some(y => near(x, y))) pick.push(x);
-      out.nghia.push({ id: `n:${plain(w)}`, make: () => Math.random() < .5 ? choice(w, m, pick.map(x => x[1]), w, m) : choice(`“${m}” là từ nào?`, w, pick.map(x => x[0]), w, m) });
+      out.nghia.push({ id: `n:${plain(w)}`, make: () => ({ ...(Math.random() < .5 ? choice(w, m, pick.map(x => x[1]), w, m) : choice(`“${m}” là từ nào?`, w, pick.map(x => x[0]), w, m)), brief: true }) }); // brief: câu hỏi và đáp án đã đủ nghĩa, danh sách câu sai không nhắc lại
     });
     return out;
   }

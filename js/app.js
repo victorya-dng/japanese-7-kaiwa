@@ -111,7 +111,7 @@
   };
 
   /* ---------- Hội thoại theo 会話の流れ ---------- */
-  function dialogue(el, d, title, sub = "") {
+  function dialogue(el, d, title, sub = "", cards = "") {
     let mode = "read";
     const hasBlank = d.flow.some(s => s.lines.some(l => l[1].includes("[[")));
     const modes = [["read", "Đọc cả bài"], ...(hasBlank ? [["blank", "Tự điền chỗ trống"]] : []), ["A", `Đóng vai ${ja(d.a)}`], ["B", `Đóng vai ${ja(d.b)}`]];
@@ -120,7 +120,7 @@
     const draw = () => {
       stop();
       el.innerHTML = `<div class="bar"><h2>${title}</h2><button type="button" class="btn main" data-play>Nghe cả bài</button></div>
-        ${sub}<p class="scene">${d.scene}</p>
+        ${sub}<p class="scene">${d.scene}</p>${cards}
         <div class="bar"><div class="seg" role="group" aria-label="Cách luyện">${modes.map(([k, n]) => `<button type="button" data-m="${k}" aria-pressed="${k === mode}">${n}</button>`).join("")}</div></div>
         <div>${d.flow.map((s, i) => `<section class="step"><div class="rail"><div><i>${i + 1}</i><div>${ja(s.step, "strong")}${vi(s.vi, "span")}</div></div></div><div class="lines">
           ${s.lines.map((l, j) => {
@@ -148,12 +148,21 @@
     draw();
   }
 
+  /* ---------- Role card: nội dung một thẻ, dùng ở tab Tình huống và phần bốc ---------- */
+  const roleText = (who, [r, s, t, v, x]) => {
+    const row = (k, t, v) => `<div><dt lang="ja">${ruby(k)}</dt><dd>${ja(t, "p")}${vi(v)}</dd></div>`;
+    return `<h2 lang="ja">ロールカード ${who}</h2>
+        <dl>${row("{役割|やくわり}", r, v[0])}${row("{状況|じょうきょう}", s, v[1])}${row("すること", t, v[2])}</dl>
+        ${x ? `<div class="rextra">${ja(x[0], "h3")}${vi(x[2])}<ul>${x[1].map((l, k) => `<li>${ja(l)}${vi(x[3][k])}</li>`).join("")}</ul></div>` : ""}`;
+  };
+  const roleCards = two => `<div class="rcards flat">${["A", "B"].map((who, k) => `<article class="rfront" aria-label="Role card ${who}">${roleText(who, two[k])}</article>`).join("")}</div>`;
+
   function situations(el, list, n) {
     let cur = 0;
     const draw = () => {
       el.innerHTML = `<div class="bar"><h2>Chọn tình huống để luyện</h2>${n ? `<a class="btn" href="#/kaiwa/boc/${n}">Bốc ngẫu nhiên</a>` : ""}</div><div class="themes">${list.map((s, i) => `<button type="button" class="theme" data-i="${i}" aria-pressed="${i === cur}"><span class="n">${i + 1}</span>${ja(s.t, "b")}${vi(s.vi, "span")}</button>`).join("")}</div><div class="slotd"></div>`;
       const s = list[cur], box = $(".slotd", el);
-      if (s.dialogue) dialogue(box, s.dialogue, `Tình huống ${cur + 1}`, vi(s.vi));
+      if (s.dialogue) dialogue(box, s.dialogue, `Tình huống ${cur + 1}`, vi(s.vi), n ? roleCards(N7.cards[`kaiwa-${n}`][cur + 1]) : "");
       else box.innerHTML = `<div class="empty"><h2>Chưa có bài hội thoại cho tình huống ${cur + 1}</h2><p>Thử tự nói theo ba bước: chào hỏi, gây ấn tượng, kết thúc.</p></div>`;
       $$(".theme", el).forEach(b => b.onclick = () => { stop(); cur = +b.dataset.i; draw(); $(`[data-i="${cur}"]`, el).focus({ preventScroll: true }); });
     };
@@ -187,12 +196,9 @@
       if (!on.length) on = nums;
       save(); info();
     });
-    const row = (k, t, v) => `<div><dt lang="ja">${ruby(k)}</dt><dd>${ja(t, "p")}${vi(v)}</dd></div>`;
-    const card = (who, [r, s, t, v, x], f) => `<div class="rcard" data-who="${who}">
+    const card = (who, c, f) => `<div class="rcard" data-who="${who}">
       <button type="button" class="rback">${face(f)}<b>${who}</b><span>Bấm để lật</span></button>
-      <article class="rfront" tabindex="-1" aria-label="Role card ${who}" inert><h2 lang="ja">ロールカード ${who}</h2>
-        <dl>${row("{役割|やくわり}", r, v[0])}${row("{状況|じょうきょう}", s, v[1])}${row("すること", t, v[2])}</dl>
-        ${x ? `<div class="rextra">${ja(x[0], "h3")}${vi(x[2])}<ul>${x[1].map((l, k) => `<li>${ja(l)}${vi(x[3][k])}</li>`).join("")}</ul></div>` : ""}<button type="button" class="btn" data-hide>Úp lại</button></article></div>`;
+      <article class="rfront" tabindex="-1" aria-label="Role card ${who}" inert>${roleText(who, c)}<button type="button" class="btn" data-hide>Úp lại</button></article></div>`;
     const flip = (el, open) => {
       el.classList.toggle("open", open); el.classList.add("dealt");
       $(".rback", el).inert = open; $(".rfront", el).inert = !open;

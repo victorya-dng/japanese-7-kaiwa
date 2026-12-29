@@ -10,6 +10,12 @@
     set(k, v) { try { localStorage.setItem("n7-" + k, JSON.stringify(v)); } catch { /* chế độ riêng tư */ } }
   };
 
+  // Vòng quiz đang làm dở, giữ đến khi đóng tab trình duyệt
+  const rounds = {
+    get(k) { try { return JSON.parse(sessionStorage.getItem("n7-round-" + k)); } catch { return null; } },
+    set(k, v) { try { v ? sessionStorage.setItem("n7-round-" + k, JSON.stringify(v)) : sessionStorage.removeItem("n7-round-" + k); } catch { /* chế độ riêng tư */ } }
+  };
+
   /* ---------- Chữ: {漢字|かんじ} và [[chỗ trống]] ---------- */
   const ruby = s => s.replace(/\{([^|}]+)\|([^}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
   const plain = s => s.replace(/\{([^|}]+)\|[^}]+\}/g, "$1").replace(/\[\[|\]\]/g, "");
@@ -80,10 +86,10 @@
   };
 
   /* ---------- Từ vựng và mẫu câu ---------- */
-  function vocab(el, list, title) {
+  function vocab(el, list, title, extra = "") {
     let mode = "list", i = 0, flipped = false, deck = list;
     const draw = () => {
-      el.innerHTML = `<div class="bar"><h2>${title}</h2><div class="seg" role="group" aria-label="Cách xem từ vựng">
+      el.innerHTML = `<div class="bar"><h2 tabindex="-1">${title}</h2>${extra}<div class="seg" role="group" aria-label="Cách xem từ vựng">
         <button type="button" data-m="list" aria-pressed="${mode === "list"}">Danh sách</button><button type="button" data-m="card" aria-pressed="${mode === "card"}">Lật thẻ</button></div></div>` +
         (mode === "list"
           ? `<div class="words">${list.map(([w, m, k]) => `<div class="word">${playBtn(w)}${ja(w, "b", k ? "key" : "")}${vi(m, "span")}</div>`).join("")}</div>
@@ -111,7 +117,7 @@
   };
 
   /* ---------- Hội thoại theo 会話の流れ ---------- */
-  function dialogue(el, d, title, sub = "", cards = "") {
+  function dialogue(el, d, title, sub = "", cards = () => "") {
     let mode = "read";
     const hasBlank = d.flow.some(s => s.lines.some(l => l[1].includes("[[")));
     const modes = [["read", "Đọc cả bài"], ...(hasBlank ? [["blank", "Tự điền chỗ trống"]] : []), ["A", `Đóng vai ${ja(d.a)}`], ["B", `Đóng vai ${ja(d.b)}`]];
@@ -120,7 +126,7 @@
     const draw = () => {
       stop();
       el.innerHTML = `<div class="bar"><h2>${title}</h2><button type="button" class="btn main" data-play>Nghe cả bài</button></div>
-        ${sub}<p class="scene">${d.scene}</p>${cards}
+        ${sub}<p class="scene">${d.scene}</p>${cards()}
         <div class="bar"><div class="seg" role="group" aria-label="Cách luyện">${modes.map(([k, n]) => `<button type="button" data-m="${k}" aria-pressed="${k === mode}">${n}</button>`).join("")}</div></div>
         <div>${d.flow.map((s, i) => `<section class="step"><div class="rail"><div><i>${i + 1}</i><div>${ja(s.step, "strong")}${vi(s.vi, "span")}</div></div></div><div class="lines">
           ${s.lines.map((l, j) => {
@@ -155,16 +161,21 @@
         <dl>${row("{役割|やくわり}", r, v[0])}${row("{状況|じょうきょう}", s, v[1])}${row("すること", t, v[2])}</dl>
         ${x ? `<div class="rextra">${ja(x[0], "h3")}${vi(x[2])}<ul>${x[1].map((l, k) => `<li>${ja(l)}${vi(x[3][k])}</li>`).join("")}</ul></div>` : ""}`;
   };
-  const roleCards = two => `<div class="rcards flat">${["A", "B"].map((who, k) => `<article class="rfront" aria-label="Role card ${who}">${roleText(who, two[k])}</article>`).join("")}</div>`;
+  // Màn hình hẹp thì thu gọn hai thẻ để hội thoại không bị đẩy xuống quá sâu
+  const wide = matchMedia("(min-width: 861px)");
+  let cardsOpen = wide.matches;
+  wide.addEventListener("change", () => { cardsOpen = wide.matches; $$(".rwrap").forEach(d => d.open = cardsOpen); });
+  app.addEventListener("click", e => { const s = e.target.closest(".rwrap > summary"); if (s) cardsOpen = !s.parentNode.open; });
+  const roleCards = two => `<details class="rwrap"${cardsOpen ? " open" : ""}><summary>Role card A và B</summary><div class="rcards flat">${["A", "B"].map((who, k) => `<article class="rfront" aria-label="Role card ${who}">${roleText(who, two[k])}</article>`).join("")}</div></details>`;
 
-  function situations(el, list, n) {
-    let cur = 0;
+  function situations(el, list, n, at, url) {
+    let cur = list[at - 1] ? at - 1 : 0;
     const draw = () => {
       el.innerHTML = `<div class="bar"><h2>Chọn tình huống để luyện</h2>${n ? `<a class="btn" href="#/kaiwa/boc/${n}">Bốc ngẫu nhiên</a>` : ""}</div><div class="themes">${list.map((s, i) => `<button type="button" class="theme" data-i="${i}" aria-pressed="${i === cur}"><span class="n">${i + 1}</span>${ja(s.t, "b")}${vi(s.vi, "span")}</button>`).join("")}</div><div class="slotd"></div>`;
       const s = list[cur], box = $(".slotd", el);
-      if (s.dialogue) dialogue(box, s.dialogue, `Tình huống ${cur + 1}`, vi(s.vi), n ? roleCards(N7.cards[`kaiwa-${n}`][cur + 1]) : "");
+      if (s.dialogue) dialogue(box, s.dialogue, `Tình huống ${cur + 1}`, vi(s.vi), n ? () => roleCards(N7.cards[`kaiwa-${n}`][cur + 1]) : undefined);
       else box.innerHTML = `<div class="empty"><h2>Chưa có bài hội thoại cho tình huống ${cur + 1}</h2><p>Thử tự nói theo ba bước: chào hỏi, gây ấn tượng, kết thúc.</p></div>`;
-      $$(".theme", el).forEach(b => b.onclick = () => { stop(); cur = +b.dataset.i; draw(); $(`[data-i="${cur}"]`, el).focus({ preventScroll: true }); });
+      $$(".theme", el).forEach(b => b.onclick = () => { stop(); cur = +b.dataset.i; history.replaceState(history.state, "", `${url}/${cur + 1}`); title(); draw(); $(`[data-i="${cur}"]`, el).focus({ preventScroll: true }); const box = $(".slotd", el); if (box.getBoundingClientRect().top > innerHeight - 200) box.scrollIntoView({ block: "start" }); });
     };
     draw();
   }
@@ -265,7 +276,7 @@
   }
 
   /* ---------- Quiz ---------- */
-  function quiz(el, bank, key, hub) {
+  function quiz(el, bank, key, hub, from) {
     let qs, i, log;
     const start = list => { qs = list; i = 0; log = []; ask(); };
     const norm = s => s.replace(/[\s。、.]/g, "");
@@ -313,6 +324,7 @@
       function finish(ok) {
         log[i] = ok;
         hub?.on(q, ok);
+        hub?.save(i < qs.length - 1 ? { qs, i: i + 1, log } : null);
         $(".dots", el).children[i].className = ok ? "ok" : "no";
         $(".out", el).innerHTML = `<div class="result${ok ? "" : " bad"}"><strong>${ok ? "Đúng rồi." : `Chưa đúng. Đáp án: ${ja(answer(q))}`}</strong><p lang="ja">${ruby(q.why)}</p>${q.vi ? vi(q.vi) : ""}${q.textVi && qs[i + 1]?.text !== q.text ? `<div class="vi ptr"><b>Dịch cả đoạn</b><br>${q.textVi.replace(/\n/g, "<br>")}</div>` : ""}<button type="button" class="btn main" data-next>${i < qs.length - 1 ? "Câu tiếp" : "Xem kết quả"}</button></div>`;
         const n = $("[data-next]", el);
@@ -329,7 +341,7 @@
       $("[data-r]", el).onclick = () => hub ? hub.next() : start(shuffle(bank));
       const h = $("[data-h]", el); if (h) h.onclick = hub.menu;
     }
-    start(bank);
+    if (from) { ({ qs, i, log } = from); ask(); } else start(bank);
   }
 
   /* ---------- Quiz theo dạng bài JLPT (cả hai quyển) ---------- */
@@ -469,16 +481,18 @@
       return left.length ? left.slice(0, 15) : s.slice(0, 15);
     };
     const mixed = () => PARTS.flatMap(([k]) => shuffle(bank[k]).sort((a, b) => done.has(a.id) - done.has(b.id)).slice(0, L.model && (k === "chia" || k === "ngu-phap") ? 4 : MIXED[k] || 0));
-    const play = pick => {
-      const l = pick();
+    const play = (part, from) => {
+      const l = from ? [] : part === "mix" ? mixed() : round(bank[part]);
       el.innerHTML = `<p class="backq"><button type="button" class="btn" data-back>Các dạng bài</button></p><div data-run></div>`;
-      quiz($("[data-run]", el), l.map(make), key, { on: (q, ok) => N7P.mark(key, q.id, ok), again: "Làm vòng tiếp", next: () => play(pick), menu });
+      quiz($("[data-run]", el), l.map(make), key, { on: (q, ok) => N7P.mark(key, q.id, ok), again: "Làm vòng tiếp", next: () => play(part), menu, save: r => rounds.set(key, r && { part, ...r }) }, from);
       $("[data-back]", el).onclick = menu;
     };
     function menu() {
-      el.innerHTML = `<div class="bar"><div><h2>${L.model ? "Quiz theo dạng bài" : "Quiz theo dạng đề JLPT"}</h2><p>Đã đúng ${[...ids].filter(done.has).length}/${ids.size} câu. Mỗi vòng tối đa 15 câu, ưu tiên câu chưa đúng.</p></div><button type="button" class="btn main" data-p="mix">Đề tổng hợp 20 câu</button></div>
+      const r = N7P.started(key) && rounds.get(key); // đã xóa tiến trình thì bỏ luôn vòng dở
+      el.innerHTML = `${r ? `<div class="again"><p>Bạn đang làm dở một vòng: ${r.part === "mix" ? "Đề tổng hợp" : PARTS.find(p => p[0] === r.part)[2]}, đã trả lời ${r.i}/${r.qs.length} câu.</p><button type="button" class="btn main" data-again>Làm tiếp</button></div>` : ""}<div class="bar"><div><h2>${L.model ? "Quiz theo dạng bài" : "Quiz theo dạng đề JLPT"}</h2><p>Đã đúng ${[...ids].filter(done.has).length}/${ids.size} câu. Mỗi vòng tối đa 15 câu, ưu tiên câu chưa đúng.</p></div><button type="button" class="btn main" data-p="mix">Đề tổng hợp 20 câu</button></div>
         ${GROUPS.filter(([, a, b]) => PARTS.slice(a, b).some(p => bank[p[0]].length)).map(([g, a, b]) => `<h3 class="pgroup">${g}</h3><div class="parts">${PARTS.slice(a, b).filter(p => bank[p[0]].length).map(([k, t, v]) => `<button type="button" class="qpart" data-p="${k}">${ja(t, "b")}${vi(v, "span")}<span class="meter"><i style="width:${count(bank[k]) / bank[k].length * 100}%"></i></span><small>Đúng ${count(bank[k])}/${bank[k].length}${wrong(bank[k])}</small></button>`).join("")}</div>`).join("")}`;
-      $$("[data-p]", el).forEach(b => b.onclick = () => play(b.dataset.p === "mix" ? mixed : () => round(bank[b.dataset.p])));
+      $$("[data-p]", el).forEach(b => b.onclick = () => play(b.dataset.p));
+      if (r) $("[data-again]", el).onclick = () => play(r.part, r);
     }
     menu();
   }
@@ -489,47 +503,71 @@
 
   /* ---------- Trang bài học ---------- */
   const TABS = {
-    kaiwa: [["hyougen", "Từ vựng, mẫu câu"], ["kaiwa", "Kaiwa mẫu"], ["tinh-huong", "Tình huống"], ["quiz", "Quiz"]],
+    kaiwa: [["hyougen", "Từ &amp; mẫu"], ["kaiwa", "Kaiwa mẫu"], ["tinh-huong", "Tình huống"], ["quiz", "Quiz"]],
     topic: [["tu-vung", "Từ vựng"], ["ngu-phap", "Ngữ pháp"], ["bai-tap", "Bài tập"], ["quiz", "Quiz"]]
   };
-  function lesson(book, n, tab) {
+  function lesson(book, n, tab, sub) {
     const list = all(book), at = list.findIndex(l => l[0] === n), [, t, v] = list[at], L = N7.lessons[`${book}-${n}`];
-    const nav = (k, label, txt) => list[at + k] ? `<a class="btn" href="#/${book}/${list[at + k][0]}" aria-label="${label}">${txt}</a>` : "";
+    // Bỏ qua các bài để trống
+    const has = l => N7.lessons[`${book}-${l[0]}`], prev = list.slice(0, at).filter(has).pop(), next = list.slice(at + 1).find(has);
+    const nav = (l, txt) => l ? `<a class="btn" href="#/${book}/${l[0]}">${txt}</a>` : "";
     tab = TABS[book].some(x => x[0] === tab) ? tab : TABS[book][0][0];
-    app.innerHTML = `<div data-book-page="${book}"><header class="lead"><div class="wrap"><span class="big">${n}</span><div>${ja(t, "h1")}${vi(v)}${L ? `<p class="goal">Mục tiêu: ${L.goal}</p>` : ""}</div><div class="steps">${nav(-1, "Bài trước", "Bài trước")}${nav(1, "Bài sau", "Bài sau")}</div></div></header>
+    app.innerHTML = `<div data-book-page="${book}"><header class="lead"><div class="wrap"><span class="big">${n}</span><div>${ja(t, "h1")}${vi(v)}${L ? `<p class="goal">Mục tiêu: ${L.goal}</p>` : ""}</div><div class="steps">${nav(prev, "Bài trước")}${nav(next, "Bài sau")}</div></div></header>
       ${L ? `<nav class="tabs" aria-label="Phần trong bài"><div class="wrap">${TABS[book].map(([k, x]) => `<a href="#/${book}/${n}/${k}" ${k === tab ? 'aria-current="page"' : ""}>${x}</a>`).join("")}</div></nav>` : ""}<div class="wrap body"></div></div>`;
     const b = $(".body");
     if (L) N7P.setLast(`${book}/${n}/${tab}`);
     if (!L) {
-      const s = 2;
+      const s = (next || prev)[0];
       b.innerHTML = `<div class="empty"><h2>Bài ${n} để trống</h2><p>Bài này không nằm trong phần cần ôn.</p><a class="btn main" href="#/${book}/${s}">Mở bài ${s}</a></div>`;
     } else if (tab === "hyougen") {
-      b.innerHTML = `<section class="sec v"></section><section class="sec"><div class="bar"><h2>Mẫu câu</h2></div>${patterns(L.patterns)}</section>`;
-      vocab($(".v"), L.vocab, "Từ vựng");
+      b.innerHTML = `<section class="sec v"></section><section class="sec"><div class="bar"><h2 tabindex="-1">Mẫu câu</h2><button type="button" class="btn jump" data-jump="0">Về từ vựng</button></div>${patterns(L.patterns)}</section>`;
+      vocab($(".v"), L.vocab, "Từ vựng", `<button type="button" class="btn jump" data-jump="1">Tới mẫu câu</button>`);
+      b.addEventListener("click", e => {
+        const j = e.target.closest("[data-jump]");
+        if (!j) return;
+        const h = $("h2", $$(".sec")[j.dataset.jump]);
+        h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true });
+      });
     } else if (tab === "tu-vung") vocab(b, L.vocab, "Từ vựng");
     else if (tab === "ngu-phap") b.innerHTML = `<div class="bar"><h2>Ngữ pháp</h2></div>${patterns(L.patterns)}`;
-    else if (tab === "kaiwa") dialogue(b, L.model, "Kaiwa mẫu theo nagare", "", N7.cards[`kaiwa-${n}`] ? roleCards(N7.cards[`kaiwa-${n}`][0]) : "");
-    else if (tab === "tinh-huong") situations(b, L.situations, N7.cards[`kaiwa-${n}`] && n);
+    else if (tab === "kaiwa") dialogue(b, L.model, "Kaiwa mẫu theo nagare", "", N7.cards[`kaiwa-${n}`] ? () => roleCards(N7.cards[`kaiwa-${n}`][0]) : undefined);
+    else if (tab === "tinh-huong") situations(b, L.situations, N7.cards[`kaiwa-${n}`] && n, +sub, `#/${book}/${n}/${tab}`);
     else if (tab === "bai-tap") exercises(b, L.exercises);
     else if (Array.isArray(L.quiz)) quiz(b, L.quiz, `${book}-${n}`);
     else quizHub(b, L, `${book}-${n}`);
   }
 
   /* ---------- Điều hướng ---------- */
-  let last = "";
+  // Mỗi trang trong lịch sử có một khóa riêng, để bấm Back thì về đúng chỗ đang xem
+  let last = "", entry = "", spots = {};
+  try { spots = JSON.parse(sessionStorage.getItem("n7-spots")) || {}; } catch { /* chế độ riêng tư */ }
+  history.scrollRestoration = "manual";
+  addEventListener("pagehide", () => { spots[entry] = scrollY; try { sessionStorage.setItem("n7-spots", JSON.stringify(spots)); } catch { /* chế độ riêng tư */ } });
+  function title() {
+    const [book, n, tab, sub] = location.hash.replace(/^#\/?/, "").split("/"), name = { kaiwa: "Kaiwa", topic: "Topic" }[book];
+    const l = name && all(book).find(l => l[0] === +n), t = l && N7.lessons[`${book}-${n}`] && (TABS[book].find(x => x[0] === tab) || TABS[book][0]);
+    const page = n === "boc" && book === "kaiwa" ? "Bốc tình huống" : l ? `${name} ${n}: ${t ? t[1].replace("&amp;", "&") + (tab === "tinh-huong" && +sub ? ` ${+sub}` : "") + " – " : ""}${plain(l[2])}` : name;
+    document.title = page ? `${page} | Tiếng Nhật 7` : "Tiếng Nhật 7 – Ôn tập";
+  }
   function route() {
+    title();
     stop();
-    const [book, n, tab] = location.hash.replace(/^#\/?/, "").split("/");
+    spots[entry] = scrollY; // trang cũ vẫn còn trên màn hình
+    const seen = history.state?.n7;
+    entry = seen || `${Date.now()}-${Math.random()}`;
+    if (!seen) history.replaceState({ n7: entry }, "");
+    const [book, n, tab, sub] = location.hash.replace(/^#\/?/, "").split("/");
     const same = last === `${book}/${n}`, y = scrollY;
     if (book === "kaiwa" && n === "boc") draw(+tab);
-    else if (N7.books[book] && all(book).some(l => l[0] === +n)) lesson(book, +n, tab);
+    else if (N7.books[book] && all(book).some(l => l[0] === +n)) lesson(book, +n, tab, sub);
     else if (book === "kaiwa") app.innerHTML = tocKaiwa("h1");
     else if (book === "topic") app.innerHTML = tocTopic("h1");
     else home();
     document.querySelectorAll(".top nav a").forEach(a => a.dataset.book === book ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     const lead = $(".lead");
-    scrollTo({ top: same && lead ? Math.min(y, lead.offsetHeight) : 0, behavior: "instant" });
-    $(".tabs [aria-current]")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" });
+    scrollTo({ top: seen ? spots[seen] || 0 : same && lead ? Math.min(y, lead.offsetHeight) : 0, behavior: "instant" });
+    const tabOn = $(".tabs [aria-current]"); // chỉ cuộn ngang thanh tab, không kéo cả trang
+    if (tabOn) tabOn.parentNode.scrollLeft = tabOn.offsetLeft - (tabOn.parentNode.clientWidth - tabOn.offsetWidth) / 2;
     last = `${book}/${n}`;
   }
   for (const [id, cls] of [["t-furi", "no-furi"], ["t-vi", "no-vi"]]) {

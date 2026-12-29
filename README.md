@@ -37,7 +37,7 @@ Font chữ lấy từ Google Fonts. Khi không có mạng, web vẫn dùng đư�
 
 Mỗi bài có bốn phần:
 
-1. **Từ vựng, mẫu câu.** Mẫu nào sách chia lịch sự và thân mật thì ghi rõ từng loại.
+1. **Từ & mẫu** (từ vựng, mẫu câu). Mẫu nào sách chia lịch sự và thân mật thì ghi rõ từng loại.
 2. **Kaiwa mẫu.** Hội thoại đi theo các bước 会話の流れ (nagare) của sách. Có thể nghe cả bài, tự điền chỗ trống, hoặc chọn một vai để tự nói.
 3. **Tình huống.** Hội thoại cho các đề đóng vai ở cuối bài.
 4. **Quiz.**

@@ -148,7 +148,7 @@
     draw();
   }
 
-  /* ---------- Role card: nội dung một thẻ, dùng ở tab Tình huống và phần bốc ---------- */
+  /* ---------- Role card: nội dung một thẻ, dùng ở tab Kaiwa mẫu, tab Tình huống và phần bốc ---------- */
   const roleText = (who, [r, s, t, v, x]) => {
     const row = (k, t, v) => `<div><dt lang="ja">${ruby(k)}</dt><dd>${ja(t, "p")}${vi(v)}</dd></div>`;
     return `<h2 lang="ja">ロールカード ${who}</h2>
@@ -508,7 +508,7 @@
       vocab($(".v"), L.vocab, "Từ vựng");
     } else if (tab === "tu-vung") vocab(b, L.vocab, "Từ vựng");
     else if (tab === "ngu-phap") b.innerHTML = `<div class="bar"><h2>Ngữ pháp</h2></div>${patterns(L.patterns)}`;
-    else if (tab === "kaiwa") dialogue(b, L.model, "Kaiwa mẫu theo nagare");
+    else if (tab === "kaiwa") dialogue(b, L.model, "Kaiwa mẫu theo nagare", "", N7.cards[`kaiwa-${n}`] ? roleCards(N7.cards[`kaiwa-${n}`][0]) : "");
     else if (tab === "tinh-huong") situations(b, L.situations, N7.cards[`kaiwa-${n}`] && n);
     else if (tab === "bai-tap") exercises(b, L.exercises);
     else if (Array.isArray(L.quiz)) quiz(b, L.quiz, `${book}-${n}`);

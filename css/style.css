@@ -271,7 +271,7 @@ button.blank { min-width: 130px; color: var(--soft); text-align: center; }
 .rback span { padding: 2px 14px; font-weight: 800; background: var(--card); border: 2px solid var(--ink); border-radius: 99px; }
 .rfront { transform: rotateY(180deg); padding: 0 24px 24px; background: var(--card); border: var(--bw) solid var(--ink); box-shadow: -4px 4px 0 var(--ink); }
 .open .rfront { box-shadow: var(--pop); }
-/* Tab Tình huống: hai thẻ luôn ngửa */
+/* Tab Kaiwa mẫu và Tình huống: hai thẻ luôn ngửa */
 .rcards.flat { margin: 24px 0 36px; }
 .flat .rfront { grid-area: auto; transform: none; box-shadow: var(--pop); }
 .rfront:focus { outline: 0; }
